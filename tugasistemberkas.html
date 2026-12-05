@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Compression Tools</title>
+  <link rel="stylesheet" href="/tugasistemberkas.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <span class="badge">Bagian Genap</span>
+      <h1>Data Compression Tools</h1>
+      <p>Kompresi dan dekompresi data teks menggunakan RLE, Zlib, dan Gzip.</p>
+    </header>
+
+    <section class="controls">
+      <div class="control-group">
+        <label for="algorithm">Algoritma</label>
+        <select id="algorithm">
+          <option value="zlib">Zlib (Deflate + Base64)</option>
+          <option value="gzip">Gzip (+ Base64)</option>
+          <option value="rle">Run-Length Encoding (RLE)</option>
+        </select>
+      </div>
+
+      <div class="button-group">
+        <button id="btnCompress" class="btn btn-primary" type="button">Kompres</button>
+        <button id="btnDecompress" class="btn btn-secondary" type="button">Dekompres</button>
+        <button id="btnSample" class="btn btn-ghost" type="button">Contoh Teks</button>
+        <button id="btnClear" class="btn btn-ghost" type="button">Bersihkan</button>
+      </div>
+    </section>
+
+    <section class="stats-grid">
+      <div class="stat-card">
+        <span class="stat-label">Ukuran Asli</span>
+        <strong id="statOriginal" class="stat-value">0 B</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Ukuran Hasil</span>
+        <strong id="statCompressed" class="stat-value">0 B</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Efisiensi</span>
+        <strong id="statSaved" class="stat-value">0%</strong>
+      </div>
+    </section>
+
+    <section class="editor-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <label for="inputText">Input Data</label>
+          <span id="inputCount" class="meta-count">0 karakter</span>
+        </div>
+        <textarea id="inputText" placeholder="Masukkan teks atau hasil kompresi di sini..."></textarea>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <label for="outputText">Output Data</label>
+          <button id="btnCopy" class="copy-btn" type="button">Salin Output</button>
+        </div>
+        <textarea id="outputText" readonly placeholder="Hasil kompresi atau dekompresi akan muncul di sini..."></textarea>
+      </div>
+    </section>
+
+    <div id="statusMsg" class="status-msg" role="status"></div>
+  </main>
+
+  <script>
+    const inputText = document.getElementById("inputText");
+    const outputText = document.getElementById("outputText");
+    const algorithmSelect = document.getElementById("algorithm");
+    const statusMsg = document.getElementById("statusMsg");
+    const inputCount = document.getElementById("inputCount");
+
+    const statOriginal = document.getElementById("statOriginal");
+    const statCompressed = document.getElementById("statCompressed");
+    const statSaved = document.getElementById("statSaved");
+
+    function setStatus(message, isError = false) {
+      statusMsg.textContent = message;
+      statusMsg.className = isError ? "status-msg error" : "status-msg success";
+    }
+
+    function updateCharCount() {
+      inputCount.textContent = `${inputText.value.length} karakter`;
+    }
+
+    async function callApi(endpoint, actionLabel) {
+      const text = inputText.value;
+      const algorithm = algorithmSelect.value;
+
+      if (!text.trim()) {
+        setStatus("Masukkan teks terlebih dahulu.", true);
+        return;
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text, algorithm })
+        });
+        const data = await res.json();
+
+        if (!data.ok) {
+          setStatus(data.error || "Terjadi kesalahan.", true);
+          return;
+        }
+
+        outputText.value = data.output;
+
+        if (typeof data.original_bytes === "number") {
+          statOriginal.textContent = `${data.original_bytes} B`;
+          statCompressed.textContent = `${data.compressed_bytes} B`;
+          statSaved.textContent = `${data.saved_percent}%`;
+        } else if (typeof data.restored_bytes === "number") {
+          statCompressed.textContent = `${data.restored_bytes} B`;
+          statSaved.textContent = "Dipulihkan";
+        }
+
+        setStatus(`${actionLabel} berhasil menggunakan ${algorithm.toUpperCase()}.`);
+      } catch (err) {
+        setStatus(`Gagal menghubungi server: ${err.message}`, true);
+      }
+    }
+
+    document.getElementById("btnCompress").addEventListener("click", () => {
+      callApi("/api/compress", "Kompresi");
+    });
+
+    document.getElementById("btnDecompress").addEventListener("click", () => {
+      callApi("/api/decompress", "Dekompresi");
+    });
+
+    document.getElementById("btnSample").addEventListener("click", () => {
+      inputText.value =
+        "AAAAAAAAAAABBBBBBBBBCCCCCCCCCC Data Compression Tools - " +
+        "Data Compression Tools - Data Compression Tools - 11111111110000000000";
+      updateCharCount();
+      setStatus("Contoh teks dimuat.");
+    });
+
+    document.getElementById("btnClear").addEventListener("click", () => {
+      inputText.value = "";
+      outputText.value = "";
+      statOriginal.textContent = "0 B";
+      statCompressed.textContent = "0 B";
+      statSaved.textContent = "0%";
+      statusMsg.textContent = "";
+      statusMsg.className = "status-msg";
+      updateCharCount();
+    });
+
+    document.getElementById("btnCopy").addEventListener("click", async () => {
+      if (!outputText.value) return;
+      await navigator.clipboard.writeText(outputText.value);
+      setStatus("Output berhasil disalin ke clipboard.");
+    });
+
+    inputText.addEventListener("input", updateCharCount);
+    updateCharCount();
+  </script>
+</body>
+</html>
